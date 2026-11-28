@@ -97,6 +97,18 @@ export class WebRTCVoiceMesh {
     return Math.min(1, Math.sqrt(sum / buf.length) * 5.0);
   }
 
+  // Unlock AudioContext and attempt to play any stalled remote <audio> elements.
+  // Must be called from a user-gesture handler (click, touchstart).
+  unlockAudio() {
+    const ctx = this.getAudioCtx();
+    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    for (const entry of this.peers.values()) {
+      if (entry.audioEl && entry.audioEl.paused) {
+        entry.audioEl.play().catch(() => {});
+      }
+    }
+  }
+
   setMuted(muted) {
     this.muted = muted;
     if (this.localStream) {
@@ -161,6 +173,15 @@ export class WebRTCVoiceMesh {
       if (ev.candidate) {
         this.sendSignal(peerId, 'ice', ev.candidate);
       }
+    };
+
+    pc.onnegotiationneeded = async () => {
+      // Only the offerer side triggers renegotiation (when a local track is added late).
+      try {
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        this.sendSignal(peerId, 'offer', pc.localDescription);
+      } catch {}
     };
 
     pc.ontrack = (ev) => {

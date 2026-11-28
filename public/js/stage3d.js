@@ -745,6 +745,12 @@ export class Stage3D {
 
   setPlayers(players) {
     if (!this.ready) return;
+
+    // Build a stable key so we only rebuild avatars when membership actually changes.
+    const newKey = players.map((p) => `${p.id}:${p.name}:${p.avatarId}`).join('|');
+    if (this._lastPlayersKey === newKey) return;
+    this._lastPlayersKey = newKey;
+
     this.avatars.forEach((a) => this.scene.remove(a.root));
     this.avatars = [];
 
@@ -764,6 +770,10 @@ export class Stage3D {
   }
 
   refreshNametag(av, isSpeaking, isActiveTurn) {
+    // Only rebuild the sprite texture when the displayed state actually changes.
+    const tagKey = `${av.playerName}:${isSpeaking}:${isActiveTurn}`;
+    if (av._tagKey === tagKey) return;
+    av._tagKey = tagKey;
     av.root.remove(av.tagSprite);
     av.tagSprite.material.map.dispose();
     av.tagSprite.material.dispose();

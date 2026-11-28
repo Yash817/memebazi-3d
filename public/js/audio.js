@@ -556,7 +556,10 @@ export class MicMimicSession {
 
     if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
       return new Promise((resolve) => {
+        let resolved = false;
         const finalize = () => {
+          if (resolved) return;
+          resolved = true;
           if (this.ownsStream && this.stream) this.stream.getTracks().forEach((t) => t.stop());
           if (this.audioChunks.length > 0) {
             const blob = new Blob(this.audioChunks, { type: this.mediaRecorder.mimeType || 'audio/webm' });
@@ -564,10 +567,13 @@ export class MicMimicSession {
           }
           resolve({ ...score, audioUrl: this.audioUrl });
         };
-        this.mediaRecorder.onstop = finalize;
+        // Safety timeout: if onstop never fires within 700ms, resolve anyway.
+        const safetyTimer = setTimeout(finalize, 700);
+        this.mediaRecorder.onstop = () => { clearTimeout(safetyTimer); finalize(); };
         try {
           this.mediaRecorder.stop();
         } catch {
+          clearTimeout(safetyTimer);
           finalize();
         }
       });

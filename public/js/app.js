@@ -365,27 +365,46 @@ function startHttpPolling() {
   $('net-pill').textContent = 'LIVE CLOUD • HTTP';
   $('net-pill').classList.remove('offline');
   if (state.pollTimer) clearInterval(state.pollTimer);
+  let pollInFlight = false;
+  let consecutiveErrors = 0;
 
   const poll = async () => {
+    if (pollInFlight) return;
+    pollInFlight = true;
     try {
       const code = state.activeRoom?.code;
       const url = code
         ? `/api/rooms?code=${encodeURIComponent(code)}&clientId=${encodeURIComponent(state.clientId)}`
         : '/api/rooms';
       const resp = await fetch(url);
-      if (!resp.ok) return;
+      if (!resp.ok) {
+        // Only bail out of room on repeated 404s (room deleted), not transient errors
+        if (resp.status === 404) {
+          consecutiveErrors++;
+          if (consecutiveErrors >= 3) {
+            showToast('Room not found — host ne room close kar diya.');
+            state.activeRoom = null;
+            if (state.pollTimer) clearInterval(state.pollTimer);
+          }
+        }
+        return;
+      }
+      consecutiveErrors = 0;
       const data = await resp.json();
       if (code && data.room) {
+        // ⚠️ handleRoomStateUpdate MUST run before signals so initLocalMic() sets up localStream first
+        await handleRoomStateUpdate(data.room, data.match);
         if (Array.isArray(data.signals)) {
           for (const sig of data.signals) {
             await rtcMesh.handleSignal(sig.fromClientId, sig.signalType, sig.payload);
           }
         }
-        await handleRoomStateUpdate(data.room, data.match);
       } else if (data.rooms) {
         renderPublicDirectory(data.rooms, data.leaderboard);
       }
-    } catch {}
+    } catch {} finally {
+      pollInFlight = false;
+    }
   };
 
   poll();
@@ -514,6 +533,7 @@ async function handleRoomStateUpdate(room, match) {
   }
   await rtcMesh.syncMembers(state.clientId, room.members);
 
+  // setPlayers is now internally idempotent — only rebuilds on membership change
   stage3D.setPlayers(room.members);
   renderRoomChat(room.chat);
 
@@ -582,6 +602,9 @@ async function handleRoomStateUpdate(room, match) {
     $('meme-title').textContent = meme.title;
     $('meme-phrase').textContent = `"${meme.phrase}"`;
     $('meme-avatar-box').innerHTML = getAvatar(meme.avatarId).svg('singing');
+    // Show waiting note for non-host so they know why the button is hidden
+    const revealNote = $('reveal-wait-note');
+    if (revealNote) revealNote.textContent = isHost ? '' : `${room.members.find(m => m.id === room.hostId)?.name || 'Host'} GO! Mic button dabayenge — tab turn shuru hoga.`;
 
     if (phaseChanged) {
       buildWaveBars();
@@ -865,6 +888,22 @@ $('btn-mute').addEventListener('click', () => {
   if (state.muted && state.stopMemeAudio) state.stopMemeAudio();
 });
 
+// ---------------- ROOM MIC MUTE/UNMUTE ----------------
+// btn-room-mic: visible in Room Lobby — lets players mute/unmute their voice before & during game
+{
+  const btn = $('btn-room-mic');
+  if (btn) {
+    btn.addEventListener('click', () => {
+      rtcMesh.unlockAudio(); // Resume AudioContext on user gesture
+      state.rtcMuted = !state.rtcMuted;
+      rtcMesh.setMuted(state.rtcMuted);
+      btn.textContent = state.rtcMuted ? '🔇 Room Mic: MUTED' : '🎙 Room Mic: ON';
+      btn.setAttribute('aria-pressed', String(state.rtcMuted));
+      if (state.activeRoom) sendAction({ type: 'update_profile', isMuted: state.rtcMuted });
+    });
+  }
+}
+
 // ---------------- CUSTOM MEME DECK MODAL ----------------
 function getAllMemes() {
   return [...state.customMemes, ...DEFAULT_MEMES];
@@ -1058,8 +1097,12 @@ function getActiveMeme() {
 $('btn-replay-meme').addEventListener('click', () => playCurrentMeme(getActiveMeme()));
 
 $('btn-go-mic').addEventListener('click', () => {
+  rtcMesh.unlockAudio(); // User gesture — unlock AudioContext for peer audio
   if (state.stopMemeAudio) state.stopMemeAudio();
   stage3D.setAudioLevel(0);
+  const btn = $('btn-go-mic');
+  btn.disabled = true;
+  setTimeout(() => { btn.disabled = false; }, 3000);
   if (state.activeRoom) sendAction({ type: 'start_turns' });
   else prepareLocalTurn();
 });
@@ -1123,6 +1166,7 @@ function runBotTurn(bot, meme) {
 }
 
 $('btn-start-mic').addEventListener('click', async () => {
+  rtcMesh.unlockAudio(); // User gesture — unlock AudioContext so peers can hear audio
   const meme = getActiveMeme();
   $('btn-start-mic').disabled = true;
   $('btn-simulate-mic').disabled = true;
@@ -1131,6 +1175,8 @@ $('btn-start-mic').addEventListener('click', async () => {
   if (state.activeRoom && state.rtcMuted) {
     state.rtcMuted = false;
     rtcMesh.setMuted(false);
+    const roomMicBtn = $('btn-room-mic');
+    if (roomMicBtn) { roomMicBtn.textContent = '🎙 Room Mic: ON'; roomMicBtn.setAttribute('aria-pressed', 'false'); }
     $('btn-rtc-mute').textContent = 'Live Mic: ON';
     sendAction({ type: 'update_profile', isMuted: false });
   }
@@ -1182,8 +1228,13 @@ async function finishLiveMicTurn() {
   const session = state.activeMicSession;
   state.activeMicSession = null;
   stage3D.setAudioLevel(0);
-  const result = await session.stop();
-  submitResolvedScore(result);
+  $('btn-stop-mic').disabled = true;
+  try {
+    const result = await session.stop();
+    submitResolvedScore(result);
+  } finally {
+    $('btn-stop-mic').disabled = false;
+  }
 }
 
 $('btn-stop-mic').addEventListener('click', finishLiveMicTurn);
@@ -1393,6 +1444,10 @@ function renderVerdictScreen(meme, roundResults, winnerIds, loserIds, playersLis
 }
 
 $('btn-next-round').addEventListener('click', () => {
+  rtcMesh.unlockAudio();
+  const btn = $('btn-next-round');
+  btn.disabled = true;
+  setTimeout(() => { btn.disabled = false; }, 3000);
   if (state.activeRoom) sendAction({ type: 'next_round' });
   else {
     state.roundIndex++;
