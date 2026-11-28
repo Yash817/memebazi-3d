@@ -5,7 +5,7 @@ import path from 'node:path';
 import { WebSocketServer } from 'ws';
 import { getStorage } from './storage.js';
 import {
-  ROOT,
+  PUBLIC_DIR,
   getClientIp,
   getSessionUser,
   handleAuth,
@@ -88,8 +88,8 @@ const server = http.createServer(async (req, res) => {
   }
 
   const safeRel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
-  const resolved = path.resolve(ROOT, safeRel);
-  if (!resolved.startsWith(ROOT)) {
+  const resolved = path.resolve(PUBLIC_DIR, safeRel);
+  if (!resolved.startsWith(PUBLIC_DIR)) {
     res.writeHead(403, { ...SECURITY_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('Forbidden');
     return;

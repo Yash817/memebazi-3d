@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { computeMimicScore, normalizeText, levenshtein } from '../js/audio.js';
-import { DEFAULT_MEMES } from '../js/memes.js';
+import { computeMimicScore, normalizeText, levenshtein } from '../public/js/audio.js';
+import { DEFAULT_MEMES } from '../public/js/memes.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -11,7 +11,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 assert.ok(DEFAULT_MEMES.length >= 20, `Expected >=20 memes, got ${DEFAULT_MEMES.length}`);
 for (const meme of DEFAULT_MEMES) {
   assert.ok(meme.audioSrc && meme.audioSrc.startsWith('/assets/memes/'), `Missing audioSrc on ${meme.id}`);
-  const filePath = path.join(ROOT, meme.audioSrc.replace(/^\//, ''));
+  const filePath = path.join(ROOT, 'public', meme.audioSrc.replace(/^\//, ''));
   assert.ok(fs.existsSync(filePath), `Missing MP3 file for ${meme.id}: ${filePath}`);
   const size = fs.statSync(filePath).size;
   assert.ok(size > 5000, `MP3 file too small (${size} bytes) for ${meme.id}`);

@@ -22,6 +22,7 @@ import {
 } from './security.js';
 
 export const ROOT = path.dirname(fileURLToPath(import.meta.url));
+export const PUBLIC_DIR = path.join(ROOT, 'public');
 export const CHAOS_POOL = ['tomato2x', 'chipmunk', 'demon', 'fart', 'echo', 'bonus'];
 export const MEME_IDS_CLEAN = [
   'cid-gadbad', 'cid-daya', 'indian-army', 'sajjan-takleef', 'jiyan-hai-aap',
@@ -109,7 +110,7 @@ export async function handleHealth(req, res) {
 
 export async function handleBgm(req, res) {
   const candidates = ['bgm.mp3', 'bgm.wav', 'bgm.ogg', 'bgm.m4a'];
-  const found = candidates.find((name) => fs.existsSync(path.join(ROOT, 'assets', name)));
+  const found = candidates.find((name) => fs.existsSync(path.join(PUBLIC_DIR, 'assets', name)));
   sendJsonRes(res, 200, { available: Boolean(found), url: found ? `/assets/${found}` : null });
 }
 
