@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MEMEBAZI 3D — Live Voice Meme Showdown</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="stage-3d" aria-label="3D Comedy Party Studio"></canvas>
+  <canvas id="fx-canvas" aria-hidden="true"></canvas>
+  <div id="rtc-audio-bin" class="hidden" aria-hidden="true"></div>
+
+  <!-- 3D CINEMATIC PRELOADER -->
+  <div id="preloader-overlay" class="preloader-overlay" role="status" aria-live="polite">
+    <div class="preloader-card">
+      <div class="preloader-mic-orb">
+        <svg viewBox="0 0 80 100" class="preloader-mic-svg" aria-hidden="true">
+          <rect x="25" y="10" width="30" height="46" rx="15" fill="#ffbe0b" stroke="#fff" stroke-width="3"/>
+          <path d="M16 40 C16 66, 64 66, 64 40" fill="none" stroke="#00f5d4" stroke-width="4" stroke-linecap="round"/>
+          <line x1="40" y1="60" x2="40" y2="88" stroke="#fff" stroke-width="5"/>
+          <ellipse cx="40" cy="90" rx="20" ry="5" fill="#ff006e"/>
+        </svg>
+      </div>
+      <p class="eyebrow">3D REAL-TIME VOICE &amp; MEME STUDIO</p>
+      <h1 class="preloader-title">MEMEBAZI <span>3D</span></h1>
+      <p id="preloader-status" class="preloader-sub">3D Studio aur 22 Real Meme Sounds load ho rahe hain...</p>
+      <div class="preloader-bar-track">
+        <div id="preloader-bar-fill" class="preloader-bar-fill"></div>
+      </div>
+      <button id="btn-enter-studio" class="btn btn-primary btn-xl hidden" type="button">Enter 3D Studio</button>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-badge">MEMEBAZI 3D</span>
+        <span id="net-pill" class="net-pill">Connecting DB...</span>
+      </div>
+      <div id="stage-hud-center" class="hud-scorecards hidden" aria-label="Player scores"></div>
+      <div class="topbar-actions">
+        <button id="btn-auth" class="btn btn-ghost" type="button">Account / Login</button>
+        <button id="btn-rtc-mute" class="btn btn-ghost hidden" type="button">Live Mic: ON</button>
+        <button id="btn-chat-toggle" class="btn btn-ghost hidden" type="button">Chat (0)</button>
+        <button id="btn-bgm" class="btn btn-ghost" type="button">BGM: Add Track</button>
+        <button id="btn-deck" class="btn btn-ghost" type="button">Meme Deck</button>
+        <button id="btn-mute" class="btn btn-ghost" type="button" aria-pressed="false">SFX: ON</button>
+        <button id="btn-home" class="btn btn-ghost hidden" type="button">Exit</button>
+      </div>
+    </header>
+
+    <div id="toast-banner" class="toast-banner hidden" role="alert"></div>
+
+    <!-- MAIN CINEMATIC HUB SCREEN -->
+    <main id="screen-lobby" class="screen active">
+      <section class="setup-panel">
+        <div class="hub-top-tabs">
+          <div class="segmented" id="hub-mode-tabs">
+            <button type="button" class="seg-btn active" data-hub="online">Online Voice Rooms (WebRTC)</button>
+            <button type="button" class="seg-btn" data-hub="local">Quick Solo / Local</button>
+          </div>
+        </div>
+
+        <!-- ONLINE ROOMS PANEL -->
+        <div id="hub-online-panel" class="hub-grid">
+          <div class="hub-col">
+            <div class="panel-subhead" style="display:flex;justify-content:space-between;align-items:center;">
+              <span>Your Account &amp; 3D Character</span>
+              <span id="account-stats-pill" class="leader-chip hidden"></span>
+            </div>
+            <div class="profile-row">
+              <div id="online-avatar-preview" class="avatar-wrap-sm"></div>
+              <div class="profile-inputs">
+                <input id="online-player-name" type="text" placeholder="Apna Naam" value="Player 1" maxlength="16" />
+                <div class="avatar-picker-row">
+                  <button type="button" id="btn-av-prev" class="mini-btn">&lt;</button>
+                  <span id="online-avatar-label">Legend Bhai</span>
+                  <button type="button" id="btn-av-next" class="mini-btn">&gt;</button>
+                </div>
+              </div>
+            </div>
+
+            <form id="create-room-form" class="room-form">
+              <input id="cr-name" type="text" placeholder="Room Name (e.g. Desi Bakchodi)" maxlength="28" required />
+              <div class="form-row">
+                <select id="cr-visibility">
+                  <option value="public">Public Room</option>
+                  <option value="private">Private Room (Passcode)</option>
+                </select>
+                <input id="cr-passcode" type="password" placeholder="Passcode (3+ chars)" class="hidden" maxlength="32" />
+              </div>
+              <div class="form-row">
+                <select id="cr-pack">
+                  <option value="all">Pack: Mix (All 22)</option>
+                  <option value="clean">Pack: CID &amp; Clean</option>
+                  <option value="spicy">Pack: Spicy 18+</option>
+                </select>
+                <select id="cr-rounds">
+                  <option value="3">3 Rounds</option>
+                  <option value="5">5 Rounds</option>
+                </select>
+              </div>
+              <button type="submit" class="btn btn-primary">Create &amp; Enter Room</button>
+            </form>
+          </div>
+
+          <div class="hub-col">
+            <div class="panel-subhead">Join by Code / Public Rooms</div>
+            <form id="join-code-form" class="join-row">
+              <input id="jr-code" type="text" placeholder="Room Code" maxlength="8" required />
+              <input id="jr-pass" type="password" placeholder="Passcode (if private)" maxlength="32" />
+              <button type="submit" class="btn btn-danger">Enter</button>
+            </form>
+
+            <div class="rooms-scroll">
+              <div id="public-rooms-list" class="rooms-list"></div>
+            </div>
+
+            <div class="panel-subhead" style="margin-top:8px;">Real-Time Leaderboard</div>
+            <div id="leaderboard-list" class="leader-strip"></div>
+          </div>
+        </div>
+
+        <!-- QUICK LOCAL / SOLO PANEL -->
+        <div id="hub-local-panel" class="hidden">
+          <div class="setup-row">
+            <div class="control-group">
+              <label>Local Mode</label>
+              <div class="segmented" id="mode-selector">
+                <button type="button" class="seg-btn active" data-mode="solo">Solo vs Bot</button>
+                <button type="button" class="seg-btn" data-mode="duo">Duo (2P)</button>
+                <button type="button" class="seg-btn" data-mode="squad">Squad (4P)</button>
+              </div>
+            </div>
+            <div class="control-group">
+              <label>Rounds</label>
+              <div class="segmented" id="rounds-selector">
+                <button type="button" class="seg-btn active" data-rounds="3">3 Rounds</button>
+                <button type="button" class="seg-btn" data-rounds="5">5 Rounds</button>
+              </div>
+            </div>
+            <div class="control-group">
+              <label>Meme Pack</label>
+              <div class="segmented" id="pack-selector">
+                <button type="button" class="seg-btn active" data-pack="all">Mix (All)</button>
+                <button type="button" class="seg-btn" data-pack="clean">CID &amp; Clean</button>
+                <button type="button" class="seg-btn" data-pack="spicy">Spicy 18+</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="players-setup-grid" class="players-grid"></div>
+
+          <div class="lobby-footer">
+            <div class="mic-tip">Single device mode — mic allow karein ya "Test Voice" se khelein.</div>
+            <button id="btn-start-game" class="btn btn-primary btn-xl" type="button">Start Local Showdown</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- CINEMATIC 3D ROOM LOBBY (WAITING + LIVE VOICE + LOBBY CHAT) -->
+    <main id="screen-room-lobby" class="screen room-lobby-layer">
+      <div class="room-top-meta">
+        <div class="pill">
+          <span id="room-badge-title">Room</span> •
+          Code: <strong id="room-code-display">------</strong>
+          <span id="room-lock-badge" class="tag-chip" style="margin-left:6px;">PUBLIC</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <button id="btn-share-room" class="btn btn-primary" type="button">Share Room Link</button>
+          <div id="rtc-status-pill" class="pill pill-accent">WebRTC Voice: Connecting...</div>
+        </div>
+      </div>
+
+      <div class="room-bottom-grid">
+        <section class="room-controls-card">
+          <div class="room-members-strip" id="room-members-strip"></div>
+          <div class="room-actions-row">
+            <button id="btn-copy-invite" class="btn btn-ghost" type="button">Copy Invite Link</button>
+            <button id="btn-room-start" class="btn btn-primary btn-xl" type="button">Start 3D Match</button>
+            <button id="btn-leave-room" class="btn btn-danger" type="button">Exit Room</button>
+          </div>
+          <div id="room-wait-note" class="mic-tip" style="margin-top:6px;"></div>
+        </section>
+
+        <aside id="room-chat-card" class="chat-card">
+          <div class="panel-subhead">Live Lobby Chat &amp; Enter/Exit Logs</div>
+          <div id="room-chat-messages" class="chat-messages"></div>
+          <form id="room-chat-form" class="chat-input-row">
+            <input id="room-chat-input" type="text" placeholder="Message likho..." maxlength="180" autocomplete="off" />
+            <button type="submit" class="btn btn-primary">Send</button>
+          </form>
+        </aside>
+      </div>
+    </main>
+
+    <!-- STAGE HUD SCREEN -->
+    <main id="screen-stage" class="screen stage-hud-layer">
+      <div class="stage-meta">
+        <span id="round-pill" class="pill">ROUND 1 / 3</span>
+        <span id="phase-pill" class="pill pill-accent">REVEAL</span>
+      </div>
+
+      <!-- Floating Stage Chat Drawer (toggleable during game) -->
+      <aside id="stage-chat-drawer" class="stage-chat-drawer hidden">
+        <div class="panel-subhead" style="display:flex;justify-content:space-between;align-items:center;">
+          <span>Room Chat</span>
+          <button id="btn-close-stage-chat" type="button" class="mini-btn">X</button>
+        </div>
+        <div id="stage-chat-messages" class="chat-messages"></div>
+        <form id="stage-chat-form" class="chat-input-row">
+          <input id="stage-chat-input" type="text" placeholder="Chat..." maxlength="180" autocomplete="off" />
+          <button type="submit" class="btn btn-primary">Send</button>
+        </form>
+      </aside>
+
+      <!-- PHASE A: MEME REVEAL MODAL -->
+      <section id="phase-meme" class="stage-panel active center-float">
+        <div class="meme-screen-frame">
+          <div class="meme-screen-header">
+            <span id="meme-tag" class="tag-chip">CID</span>
+            <span id="meme-title" class="meme-name">ACP Pradyuman</span>
+          </div>
+          <div class="meme-display-body">
+            <div id="meme-avatar-box" class="meme-char-circle"></div>
+            <div class="meme-dialogue-col">
+              <p class="listen-label">Listen carefully to the real meme audio:</p>
+              <blockquote id="meme-phrase" class="meme-quote"></blockquote>
+              <div class="wave-box">
+                <div class="wave-bars" id="meme-wave-bars" aria-hidden="true"></div>
+              </div>
+            </div>
+          </div>
+          <div class="stage-controls" style="margin-top: 14px;">
+            <button id="btn-replay-meme" class="btn btn-ghost" type="button">Replay Meme</button>
+            <button id="btn-go-mic" class="btn btn-primary" type="button">GO! Mic Par Chalo</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- PHASE B: MIC TURN -->
+      <section id="phase-mic" class="stage-panel bottom-dock">
+        <div class="mic-dock-card">
+          <div class="mic-dock-top">
+            <span id="turn-banner" class="turn-banner">Player 1 ka Turn!</span>
+            <span id="mic-target-phrase" class="mic-prompt-quote"></span>
+          </div>
+          <div class="meter-row">
+            <div class="vu-track"><div id="mic-vu-fill" class="vu-fill"></div></div>
+            <div class="timer-track"><div id="mic-timer-fill" class="timer-fill"></div></div>
+          </div>
+          <div class="mic-dock-bottom">
+            <div class="mic-status-col">
+              <div id="mic-status-text" class="mic-status">Mic button dabao aur mimic karo!</div>
+              <div id="live-transcript" class="transcript-box hidden"></div>
+            </div>
+            <div class="stage-controls">
+              <button id="btn-start-mic" class="btn btn-danger" type="button">Mic ON — Bolna Shuru Karo</button>
+              <button id="btn-stop-mic" class="btn btn-primary hidden" type="button">Done! Score Check Karo</button>
+              <button id="btn-simulate-mic" class="btn btn-ghost" type="button">Test / Simulate Voice</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PHASE C: CHAOS WHEEL -->
+      <section id="phase-wheel" class="stage-panel center-float">
+        <div class="wheel-card">
+          <p class="eyebrow">CHAOS WHEEL • TRICKS &amp; TREATS</p>
+          <h3 id="wheel-status">Wheel ghoom raha hai...</h3>
+          <div class="wheel-stage">
+            <div class="wheel-pointer">▼</div>
+            <div id="chaos-wheel-disc" class="chaos-wheel-disc"></div>
+          </div>
+          <div id="wheel-result-pill" class="wheel-result-pill hidden"></div>
+        </div>
+      </section>
+
+      <!-- PHASE D: ROUND VERDICT -->
+      <section id="phase-verdict" class="stage-panel bottom-dock">
+        <div class="verdict-dock-card">
+          <div class="verdict-head-row">
+            <h3 id="verdict-headline" class="verdict-headline">Round Verdict!</h3>
+            <button id="btn-next-round" class="btn btn-primary" type="button">Next Meme Round</button>
+          </div>
+          <div id="verdict-cards" class="verdict-grid"></div>
+          <div id="roast-banner" class="roast-banner hidden"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- FINAL PODIUM SCREEN -->
+    <main id="screen-podium" class="screen">
+      <section class="podium-card">
+        <p class="eyebrow">FINAL SHOWDOWN RESULTS</p>
+        <h2 id="podium-winner-title">Meme King!</h2>
+        <div id="podium-grid" class="verdict-grid" style="margin: 18px 0;"></div>
+        <div class="stage-controls">
+          <button id="btn-play-again" class="btn btn-primary btn-xl" type="button">Phir Se Khelo</button>
+          <button id="btn-back-lobby" class="btn btn-ghost" type="button">Lobby</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- CUSTOM MEME DECK MODAL -->
+  <div id="modal-custom-meme" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="modal-title">Meme Deck (22 Real Clips + Custom Upload)</h3>
+        <button id="btn-close-modal" class="btn btn-ghost" type="button">Close</button>
+      </div>
+      <form id="custom-meme-form" class="custom-form">
+        <input id="cm-title" type="text" placeholder="Meme Title (e.g. Bhupendra Jogi)" required maxlength="40" />
+        <input id="cm-phrase" type="text" placeholder="Dialogue jo bolna hai" required maxlength="140" />
+        <div class="form-row">
+          <select id="cm-lang">
+            <option value="en-IN">Hinglish / Indian English (en-IN)</option>
+            <option value="hi-IN">Hindi (hi-IN)</option>
+            <option value="en-US">English (en-US)</option>
+          </select>
+          <input id="cm-audio" type="file" accept="audio/*" />
+        </div>
+        <input id="cm-roast" type="text" placeholder="Loser Roast Line (optional)" maxlength="90" />
+        <button type="submit" class="btn btn-primary">Add to Meme Deck</button>
+      </form>
+      <div id="deck-list" class="deck-list"></div>
+    </div>
+  </div>
+
+  <!-- BGM / GOOGLE FLOW MUSIC MODAL -->
+  <div id="modal-bgm" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="bgm-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="bgm-modal-title">Background Song (Google Flow Music Slot)</h3>
+        <button id="btn-close-bgm" class="btn btn-ghost" type="button">Close</button>
+      </div>
+      <p id="bgm-current-label" class="mic-tip" style="margin-top:0;">Abhi koi BGM track set nahi hai.</p>
+      <div class="custom-form">
+        <label for="bgm-file-input" style="font-size:0.84rem;font-weight:700;">Google Flow Music (.mp3 / .wav) Upload Karo:</label>
+        <input id="bgm-file-input" type="file" accept="audio/*" />
+        <div class="stage-controls" style="justify-content:flex-start;">
+          <button id="btn-bgm-toggle" class="btn btn-primary" type="button">BGM: ON</button>
+          <button id="btn-bgm-clear" class="btn btn-ghost" type="button">Remove Track</button>
+        </div>
+      </div>
+      <p class="mic-tip">
+        Ya apna exported song file seedha <code>assets/bgm.mp3</code> mein save karein — game auto-detect karke loop karega aur meme/mic ke time volume auto-duck karega.
+      </p>
+    </div>
+  </div>
+
+  <!-- ACCOUNT / LOGIN / SIGNUP MODAL -->
+  <div id="modal-auth" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="auth-modal-title">MEMEBAZI 3D Account</h3>
+        <button id="btn-close-auth" class="btn btn-ghost" type="button">Close</button>
+      </div>
+      <div id="auth-logged-out">
+        <div class="segmented" id="auth-mode-tabs" style="margin-bottom:12px;">
+          <button type="button" class="seg-btn active" data-auth="login">Log In</button>
+          <button type="button" class="seg-btn" data-auth="register">Create Account</button>
+        </div>
+        <form id="auth-form" class="custom-form">
+          <input id="auth-username" type="text" placeholder="Username (3-18 letters/numbers)" required minlength="3" maxlength="18" autocomplete="username" />
+          <input id="auth-displayname" type="text" placeholder="Display Name (optional)" maxlength="18" class="hidden" />
+          <input id="auth-password" type="password" placeholder="Password (min 4 chars)" required minlength="4" maxlength="64" autocomplete="current-password" />
+          <div id="auth-error" class="mic-tip" style="color:#ff85a1;min-height:18px;"></div>
+          <button id="btn-auth-submit" type="submit" class="btn btn-primary">Log In</button>
+        </form>
+      </div>
+      <div id="auth-logged-in" class="hidden">
+        <p id="auth-user-summary" style="margin-top:0;font-weight:700;"></p>
+        <div class="stage-controls" style="justify-content:flex-start;">
+          <button id="btn-auth-save-profile" class="btn btn-primary" type="button">Save Current Name &amp; Avatar</button>
+          <button id="btn-auth-logout" class="btn btn-danger" type="button">Logout</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

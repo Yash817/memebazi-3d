@@ -1,0 +1,27 @@
+{
+  "name": "memebazi-3d",
+  "version": "1.0.0",
+  "description": "MEMEBAZI 3D - Real-time 3D multiplayer meme voice mimicry party game",
+  "main": "server.js",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "node tests/score.test.mjs && node tests/security_db.test.mjs && node tests/api_e2e.test.mjs",
+    "start": "node server.js"
+  },
+  "keywords": [
+    "3d",
+    "threejs",
+    "webrtc",
+    "meme",
+    "party-game"
+  ],
+  "author": "Yash817",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "three": "^0.187.0",
+    "ws": "^8.23.1"
+  }
+}
